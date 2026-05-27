@@ -5,13 +5,13 @@ from home.serializers import LoginSerializer, PeopleSerializer, RegisterSerializ
 from rest_framework.views import APIView
 from rest_framework import viewsets
 from rest_framework import status
-
+from rest_framework.decorators import action
 from django.contrib.auth.models import User
 from django.contrib.auth import authenticate
 from rest_framework.authtoken.models import Token
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.authentication import TokenAuthentication, BasicAuthentication
-
+from django.core.paginator import Paginator
 
 
 class LoginAPI(APIView):
@@ -63,20 +63,61 @@ def index(request):
 # is method se hme likhna nhi padta hn ki GET hn ki POST hn ki PUT hn ki DELETE hn ki PATCH hn ye auto detect krke chalne lagta hn aur response deta hn aur work krta hn 
 
 class PersonAPI(APIView):
+
     permission_classes = [IsAuthenticated]
     authentication_classes = [TokenAuthentication]
-    def get(self,request):
-        objs = Person.objects.all()
-        serializer = PeopleSerializer(objs, many=True)
-        return Response(serializer.data)
-        return Response({'message': 'This is a POST request'})
-    def put(self,request):
-        return Response({'message': 'This is a PUT request'})
-    def delete(self,request):
-        return Response({'message': 'This is a DELETE request'})
-    def patch(self,request):
-        return Response({'message': 'This is a PATCH request'})
-        
+
+    def get(self, request):
+
+        try:
+
+            objs = Person.objects.all()
+
+            page = int(request.GET.get('page', 1))
+            page_size = int(request.GET.get('page_size', 2))
+
+            paginator = Paginator(objs, page_size)
+
+            serializer = PeopleSerializer(
+                paginator.page(page),
+                many=True
+            )
+
+            return Response({
+                'status': 200,
+                'page': page,
+                'total_pages': paginator.num_pages,
+                'total_data': paginator.count,
+                'data': serializer.data
+            })
+
+        except Exception as e:
+
+            return Response(
+                {
+                    'message': 'Invalid page or page size',
+                    'error': str(e)
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+    def delete(self, request):
+
+        return Response({
+            'message': 'This is a DELETE request'
+        })
+
+    def patch(self, request):
+
+        return Response({
+            'message': 'This is a PATCH request'
+        })
+
+    def post(self, request):
+
+        return Response({
+            'message': 'This is a POST request'
+        })      
     
     
 @api_view(['POST'])
@@ -130,7 +171,7 @@ def person(request):
 class PeopleViewSet(viewsets.ModelViewSet):
     serializer_class = PeopleSerializer
     queryset = Person.objects.all()
-    
+    http_method_names = ['get', 'post']
     def list(self, request):
         search_query = request.GET.get('search')
         queryset = self.get_queryset() 
@@ -140,3 +181,6 @@ class PeopleViewSet(viewsets.ModelViewSet):
         return Response({'status': 200, 'data': serializer.data},status=status.HTTP_204_NO_CONTENT)
     
     
+    @action(detail=False, methods=['post'])
+    def send_email(self, request):   
+        return Response({'message': 'Email sent successfully'})
