@@ -1,8 +1,38 @@
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from home.models import Person
-from home.serializers import LoginSerializer, PeopleSerializer
+from home.serializers import LoginSerializer, PeopleSerializer, RegisterSerializer
 from rest_framework.views import APIView
+from rest_framework import viewsets
+from rest_framework import status
+
+from django.contrib.auth.models import User
+from django.contrib.auth import authenticate
+from rest_framework.authtoken.models import Token
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.authentication import TokenAuthentication, BasicAuthentication
+
+
+
+class LoginAPI(APIView):
+    def post(self, request):
+        serializer = LoginSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response({'message': 'Invalid data', 'errors': serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
+        
+        user = authenticate(username=serializer.validated_data['username'], password=serializer.validated_data['password'])
+        if not user:
+            return Response({'message': 'Invalid credentials'}, status=status.HTTP_401_UNAUTHORIZED)
+        token, created = Token.objects.get_or_create(user=user)
+        return Response({'message': 'Login successful', 'data': serializer.data, 'token': token.key}, status=status.HTTP_200_OK)
+
+class RegisterAPI(APIView):
+    def post(self, request):
+        serializer = RegisterSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response({'message': 'Invalid data', 'errors': serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
+        serializer.save()
+        return Response({'message': 'User registered successfully', 'data': serializer.data}, status=status.HTTP_201_CREATED)
 
 @api_view(['GET', 'POST'])
 def index(request):
@@ -30,11 +60,15 @@ def index(request):
             'method': request.method,
         }
     return Response(json_data)
+# is method se hme likhna nhi padta hn ki GET hn ki POST hn ki PUT hn ki DELETE hn ki PATCH hn ye auto detect krke chalne lagta hn aur response deta hn aur work krta hn 
 
 class PersonAPI(APIView):
+    permission_classes = [IsAuthenticated]
+    authentication_classes = [TokenAuthentication]
     def get(self,request):
-        return Response({'message': 'This is a GET request'})
-    def post(self,request):
+        objs = Person.objects.all()
+        serializer = PeopleSerializer(objs, many=True)
+        return Response(serializer.data)
         return Response({'message': 'This is a POST request'})
     def put(self,request):
         return Response({'message': 'This is a PUT request'})
@@ -92,3 +126,17 @@ def person(request):
             return Response(serializer.data)
         else:
             return Response(serializer.errors)
+        
+class PeopleViewSet(viewsets.ModelViewSet):
+    serializer_class = PeopleSerializer
+    queryset = Person.objects.all()
+    
+    def list(self, request):
+        search_query = request.GET.get('search')
+        queryset = self.get_queryset() 
+        if search_query:
+            queryset = queryset.filter(name__startswith=search_query)
+        serializer = PeopleSerializer(queryset, many=True)
+        return Response({'status': 200, 'data': serializer.data},status=status.HTTP_204_NO_CONTENT)
+    
+    
