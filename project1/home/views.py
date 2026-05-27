@@ -1,8 +1,8 @@
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from home.models import Person
-from home.serializers import PeopleSerializer
-
+from home.serializers import LoginSerializer, PeopleSerializer
+from rest_framework.views import APIView
 
 @api_view(['GET', 'POST'])
 def index(request):
@@ -30,6 +30,30 @@ def index(request):
             'method': request.method,
         }
     return Response(json_data)
+
+class PersonAPI(APIView):
+    def get(self,request):
+        return Response({'message': 'This is a GET request'})
+    def post(self,request):
+        return Response({'message': 'This is a POST request'})
+    def put(self,request):
+        return Response({'message': 'This is a PUT request'})
+    def delete(self,request):
+        return Response({'message': 'This is a DELETE request'})
+    def patch(self,request):
+        return Response({'message': 'This is a PATCH request'})
+        
+    
+    
+@api_view(['POST'])
+def login(request):
+    serializer = LoginSerializer(data=request.data)
+    if serializer.is_valid():
+        data = serializer.validated_data
+        # Perform login logic here
+        return Response({'message': 'Login successful', 'data': data})
+    else:
+        return Response(serializer.errors, status=400)
 
 
 @api_view(['GET', 'POST', 'PUT', 'DELETE', 'PATCH'])

@@ -2,6 +2,11 @@ from rest_framework import serializers
 from .models import Color, Person
 
 
+
+class LoginSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    password = serializers.CharField(max_length=100)
+
 class ColorSerializer(serializers.ModelSerializer):
     class Meta:
         model = Color
@@ -9,10 +14,11 @@ class ColorSerializer(serializers.ModelSerializer):
 
 class PeopleSerializer(serializers.ModelSerializer):
     color = ColorSerializer(read_only=True)
+    #methods in the serializer
+    country = serializers.SerializerMethodField()
     class Meta:
         model = Person
         fields = '__all__'
-        # depth = 1     {depth is used to show the related field data in the response}
         #for exclude the field we can use exclude instead of fields
         #exclude = ['email']
         
@@ -26,6 +32,12 @@ class PeopleSerializer(serializers.ModelSerializer):
         #extra_kwargs = {
         #    'name': {'required': False},
         #}
+        
+        
+        # depth = 1     {depth is used to show the related field data in the response}
+    def get_country(self, obj):
+            return "India"    
+        
         
         
         #for validation
